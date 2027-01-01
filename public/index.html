@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101111" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="A live camera mosaic that rebuilds each frame from fragments of itself, matched by colour, edges and texture."
+    />
+    <title>Tessera · Live camera mosaic</title>
+    <link rel="icon" type="image/svg+xml" href="mark.svg" />
+    <link rel="preload" href="sans-700Bold.woff" as="font" type="font/woff" crossorigin />
+    <link rel="preload" href="portrait.webp" as="image" media="(min-aspect-ratio: 1/1)" />
+    <link rel="preload" href="portrait-tall.webp" as="image" media="(max-aspect-ratio: 1/1)" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+  </head>
+  <body>
+    <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="layers" viewBox="0 0 24 24">
+        <path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5" />
+      </symbol>
+      <symbol id="video" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="14" height="14" rx="3" />
+        <path d="m16 10 5-3.35c.45-.3 1-.12 1 .57v9.56c0 .69-.55.87-1 .57L16 14" />
+      </symbol>
+      <symbol id="stop" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24">
+        <path
+          d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4"
+        />
+      </symbol>
+      <symbol id="shrink" viewBox="0 0 24 24">
+        <path
+          d="M9 4v4a1 1 0 0 1-1 1H4m11-5v4a1 1 0 0 0 1 1h4M4 15h4a1 1 0 0 1 1 1v4m6 0v-4a1 1 0 0 1 1-1h4"
+        />
+      </symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.25" />
+        <path d="M12 11.1v5.4" />
+        <circle cx="12" cy="7.7" r="1.15" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24">
+        <g fill="currentColor" stroke="none">
+          <rect x="5.2" y="4.2" width="4.5" height="15.6" rx="1.25" />
+          <rect x="14.3" y="4.2" width="4.5" height="15.6" rx="1.25" />
+        </g>
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M5.8 5.1q0-2.8 2.5-1.45L20 10.6q2.3 1.4 0 2.8L8.3 20.35Q5.8 21.7 5.8 19Z"
+        />
+      </symbol>
+      <symbol id="image" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <circle cx="8.5" cy="8.5" r="1.55" />
+        <path d="m20.7 16.4-4.5-4.6a1.8 1.8 0 0 0-2.52 0L5 20.35" />
+      </symbol>
+      <symbol id="flip" viewBox="0 0 24 24">
+        <path d="M7 5H5a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3h-2l-1.35-2H8.4Z" />
+        <path d="M8 11a4 4 0 0 1 7-2l1 1m0 3a4 4 0 0 1-7 2l-1-1m8-6v2h-2m-6 6v-2h2" />
+      </symbol>
+      <symbol id="tune" viewBox="0 0 24 24">
+        <path d="M3 6h3m4.5 0H21M3 12h11m4.5 0H21M3 18h3m4.5 0H21" />
+        <circle cx="8.25" cy="6" r="2.1" />
+        <circle cx="16.25" cy="12" r="2.1" />
+        <circle cx="8.25" cy="18" r="2.1" />
+      </symbol>
+      <symbol id="save" viewBox="0 0 24 24">
+        <path d="M12 3v12m-4.8-4.7L12 15l4.8-4.7M3.5 15.5v3c0 1.1.9 2 2 2h13c1.1 0 2-.9 2-2v-3" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="remix" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <path d="M3 14h12v7M10 14V3m0 6h11" />
+      </symbol>
+    </svg>
+
+    <main id="stage">
+      <canvas
+        id="piece"
+        role="img"
+        aria-label="A mosaic of rectangular crops from different parts of the same frame"
+      ></canvas>
+      <canvas id="map" aria-hidden="true"></canvas>
+      <canvas id="original" hidden aria-hidden="true"></canvas>
+      <div id="box" hidden></div>
+      <video id="feed" autoplay muted playsinline aria-hidden="true"></video>
+      <div id="loading" aria-label="Preparing the mosaic">
+        <img src="mark.svg" alt="" width="40" height="40" />
+      </div>
+    </main>
+
+    <div class="chrome" id="chrome">
+      <header>
+        <div class="identity">
+          <img src="mark.svg" alt="" width="29" height="29" />
+          <h1>Tessera</h1>
+          <div id="status" role="status"><span id="mode">Demo</span></div>
+        </div>
+        <div class="actions">
+          <button id="presets" class="glass" aria-label="Presets" aria-controls="panel">
+            <svg><use href="#layers" /></svg><span>Presets</span>
+          </button>
+          <button
+            id="about"
+            class="round glass"
+            aria-label="About Tessera"
+            aria-haspopup="dialog"
+            data-tip="About Tessera"
+          >
+            <svg><use href="#info" /></svg>
+          </button>
+          <button id="full" class="round glass" aria-label="Full screen" data-tip="Full screen">
+            <svg><use href="#expand" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="bottom">
+        <div id="readout" class="glass" hidden>
+          <div>
+            <strong id="readTitle"></strong>
+            <div id="readDetail"></div>
+          </div>
+          <button id="exitView" class="round" aria-label="Close inspection">
+            <svg><use href="#close" /></svg>
+          </button>
+        </div>
+        <section id="panel" class="glass" hidden aria-label="Mosaic settings">
+          <div class="row stats">
+            <span id="counts"></span>
+            <button id="reset" class="text">Reset</button>
+            <button id="closePanel" class="round" aria-label="Close settings">
+              <svg><use href="#close" /></svg>
+            </button>
+          </div>
+          <nav class="tabs" aria-label="Mosaic tools">
+            <button data-page="controls" aria-controls="controls">Controls</button>
+            <button data-page="looks" aria-controls="looks">Presets</button>
+            <button data-page="inspect" aria-controls="inspect">Inspect</button>
+          </nav>
+          <div id="warning" hidden role="status"></div>
+          <section class="page" id="controls">
+            <button id="reshuffle" class="secondary" hidden>
+              <svg><use href="#remix" /></svg>New layout
+            </button>
+            <button id="restore" class="text" hidden>Return to demo</button>
+          </section>
+          <section class="page" id="looks" hidden>
+            <form id="storeForm">
+              <input
+                id="presetName"
+                aria-label="Preset name"
+                placeholder="Name the current settings"
+                maxlength="38"
+                required
+              />
+              <button type="submit">Save</button>
+            </form>
+            <div id="library"></div>
+            <div id="gallery"></div>
+            <p class="hint">
+              Saved presets live in this browser. They include settings and layout seed. Images and pins stay
+              out.
+            </p>
+          </section>
+          <section class="page" id="inspect" hidden>
+            <div id="viewChoices"></div>
+            <div class="ramp"></div>
+            <div class="row scale"><span>Low</span><span>High</span></div>
+            <p class="hint">
+              Maps show source use, matching error or tile age. Downloads always contain the clean mosaic.
+            </p>
+            <button id="pinTiles" class="secondary">Pin individual tiles</button>
+            <button id="release" class="text">Unpin all</button>
+            <p class="hint">
+              Pins hold the layout and source coordinates. Live pixels still move unless you freeze crops.
+              Changing the layout, preset or camera clears pins.
+            </p>
+            <p id="historyCount" class="hint"></p>
+          </section>
+        </section>
+        <div class="dock glass" role="group" aria-label="Camera and mosaic controls">
+          <button id="motion" class="round" aria-label="New layout" data-tip="New layout">
+            <svg><use href="#remix" /></svg>
+          </button>
+          <button id="source" class="round" aria-label="Open photo" data-tip="Open photo">
+            <svg><use href="#image" /></svg>
+          </button>
+          <button id="camera">
+            <svg><use href="#video" /></svg><span>Start camera</span>
+          </button>
+          <button
+            id="options"
+            class="round"
+            aria-label="Adjust mosaic"
+            aria-controls="panel"
+            aria-expanded="false"
+            data-tip="Adjust mosaic"
+          >
+            <svg><use href="#tune" /></svg>
+          </button>
+          <button id="download" class="round" aria-label="Save image" data-tip="Save image">
+            <svg><use href="#save" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="markBar" class="glass" hidden>
+      <span id="markPrompt"></span><button id="cancelBox" class="text">Cancel</button>
+    </div>
+    <input
+      id="choose"
+      type="file"
+      accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
+      hidden
+    />
+    <div id="notice" class="glass" role="status" hidden></div>
+
+    <dialog class="glass" id="details" aria-labelledby="heading">
+      <div class="row">
+        <h2 id="heading">How Tessera works</h2>
+        <button class="round" aria-label="Close">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <p>
+        Each rectangle borrows a crop from elsewhere in the picture. Turn on crop memory to include earlier
+        camera frames. Tessera matches the average colour, then checks how the edges, shadows and texture line
+        up.
+      </p>
+      <p>
+        Turn up <strong>Visual fit</strong> for closer detail. Slide it all the way left to match colour
+        alone.
+      </p>
+      <p>
+        Start with Eight Pieces to see how a few crops can fill the picture. Use Inspect to trace any tile
+        back to its source.
+      </p>
+      <p>
+        Hold the picture to see the original. Tap once to hide or show the controls. Photos only change when
+        you adjust them.
+      </p>
+      <p class="note">
+        Your camera and photos stay on this device. Only the mosaic is saved when you download an image.
+      </p>
+    </dialog>
+    <dialog class="glass" id="problem" aria-labelledby="reason">
+      <div class="row">
+        <h2 id="reason">Camera unavailable</h2>
+        <button class="round" aria-label="Close">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <p id="explain"></p>
+      <a id="external" class="secondary" rel="noopener" target="_blank" hidden>Open in browser</a>
+      <button id="browse" class="secondary">
+        <svg><use href="#image" /></svg>Open a photo
+      </button>
+    </dialog>
+    <noscript>Turn on JavaScript to see the live mosaic.</noscript>
+  </body>
+</html>

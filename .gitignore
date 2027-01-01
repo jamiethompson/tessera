@@ -1,0 +1,13 @@
+node_modules/
+coverage/
+npm-debug.log*
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Private handover and hosting metadata
+/Tessera-Handover.zip
+/HANDOVER.md
+/SHA256SUMS
+/.openai/

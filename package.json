@@ -1,0 +1,17 @@
+{
+  "name": "tessera",
+  "private": true,
+  "description": "A live mosaic made from crops of the same camera frame or photo.",
+  "type": "module",
+  "scripts": {
+    "dev": "sirv public --dev --host 127.0.0.1 --port 8080",
+    "test": "node --test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "prettier": "3.10.3",
+    "sirv-cli": "3.0.1"
+  }
+}
